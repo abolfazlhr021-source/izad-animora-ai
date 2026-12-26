@@ -14,8 +14,8 @@ export function isValidPrompt(value) {
 }
 
 export function isSameOriginRequest(requestUrl, originHeader, fetchSite) {
-  if (fetchSite === 'cross-site') return false;
-  if (!originHeader) return true;
+  if (fetchSite === 'cross-site' || fetchSite === 'same-site') return false;
+  if (!originHeader) return fetchSite === 'same-origin';
   try {
     return new URL(originHeader).origin === new URL(requestUrl).origin;
   } catch {
