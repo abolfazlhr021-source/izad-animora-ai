@@ -50,7 +50,8 @@ export async function pollHorde(requestId, { apiKey, fetchImpl = fetch } = {}) {
   const imageData = status.generations?.[0]?.img;
   if (typeof imageData !== 'string' || !imageData) throw new Error('AI Horde completed without an image');
   // AI Horde v2 returns the generated image as base64-encoded WebP.
-  const base64 = imageData.replace(/^data:image\\/webp;base64,/, '');
+  const prefix = 'data:image/webp;base64,';
+  const base64 = imageData.startsWith(prefix) ? imageData.slice(prefix.length) : imageData;
   if (base64.length > 16 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 !== 0) {
     throw new Error('AI Horde image payload is invalid or too large');
   }
