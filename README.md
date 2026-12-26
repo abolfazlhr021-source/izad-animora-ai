@@ -7,6 +7,8 @@ Persian-first, mobile-friendly AI image creation studio on Cloudflare Workers.
 - Email registration and login with PBKDF2 password hashing
 - HttpOnly, Secure, SameSite=Lax session cookies
 - FLUX.1 Schnell image generation through Cloudflare Workers AI
+- Asynchronous AI Horde fallback queue when the primary provider fails
+- Persistent queued-job status and browser-side polling
 - Private user-scoped image storage in Cloudflare R2
 - User-scoped generation history and deletion backed by D1
 - Initial daily per-user generation cap
