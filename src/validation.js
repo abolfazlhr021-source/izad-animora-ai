@@ -12,3 +12,13 @@ export function isValidPrompt(value) {
   const prompt = value.trim();
   return prompt.length >= 4 && prompt.length <= 1800;
 }
+
+export function isSameOriginRequest(requestUrl, originHeader, fetchSite) {
+  if (fetchSite === 'cross-site') return false;
+  if (!originHeader) return true;
+  try {
+    return new URL(originHeader).origin === new URL(requestUrl).origin;
+  } catch {
+    return false;
+  }
+}
