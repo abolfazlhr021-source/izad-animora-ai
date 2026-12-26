@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidEmail, isValidPassword, isValidPrompt } from '../src/validation.js';
+import { isValidEmail, isValidPassword, isValidPrompt, isSameOriginRequest } from '../src/validation.js';
 
 test('accepts a normal email and rejects malformed addresses', () => {
   assert.equal(isValidEmail('person@example.com'), true);
@@ -22,4 +22,11 @@ test('accepts prompts from 4 through 1800 characters only', () => {
   assert.equal(isValidPrompt('abc'), false);
   assert.equal(isValidPrompt('x'.repeat(1801)), false);
   assert.equal(isValidPrompt('   '), false);
+});
+
+test('blocks cross-origin state-changing requests', () => {
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', 'https://studio.example', 'same-origin'), true);
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', 'https://attacker.example', 'cross-site'), false);
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, 'cross-site'), false);
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, null), true);
 });
