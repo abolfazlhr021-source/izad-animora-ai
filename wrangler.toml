@@ -5,6 +5,7 @@ compatibility_date = "2026-12-26"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+run_worker_first = ["/api/*"]
 
 [ai]
 binding = "AI"
@@ -23,3 +24,4 @@ bucket_name = "izad-animora-images"
 APP_NAME = "IZAD Animora AI"
 SESSION_TTL_SECONDS = "604800"
 DAILY_IMAGE_LIMIT = "5"
+HORDE_ENABLED = "true"

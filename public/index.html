@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="IZAD Animora AI؛ استودیوی هوشمند ساخت تصویر">
+  <title>IZAD Animora AI</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="IZAD Animora AI">
+        <span class="brand-mark">IZ</span>
+        <span><strong>IZAD Animora</strong><small>استودیوی هوش مصنوعی تصویر</small></span>
+      </a>
+      <div class="top-actions">
+        <span id="health" class="status"><i></i> در حال بررسی سرویس</span>
+        <button id="logout" class="button button-ghost hidden" type="button">خروج</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="auth-panel" class="auth-layout">
+        <div class="hero-copy">
+          <span class="eyebrow">CREATE WITHOUT LIMITS</span>
+          <h1>ایده‌ات را به <span>تصویر</span> تبدیل کن.</h1>
+          <p>توضیح بده چه چیزی در ذهن داری؛ استودیوی IZAD Animora آن را به تصویر تبدیل می‌کند.</p>
+          <div class="hero-points"><span>✦ تولید تصویر با هوش مصنوعی</span><span>✦ گالری شخصی و خصوصی</span><span>✦ رابط کاملاً فارسی</span></div>
+        </div>
+        <section class="panel auth-card">
+          <div class="auth-tabs" role="tablist">
+            <button id="login-tab" class="tab active" type="button">ورود</button>
+            <button id="register-tab" class="tab" type="button">ساخت حساب</button>
+          </div>
+          <form id="auth-form">
+            <label for="email">ایمیل</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
+            <label for="password">گذرواژه</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" placeholder="حداقل ۱۰ نویسه" required>
+            <button id="auth-submit" class="button button-primary full" type="submit">ورود به حساب</button>
+            <p id="auth-message" class="message" role="status"></p>
+          </form>
+          <p class="fine-print">با ساخت حساب، فضای خصوصی تولید تصاویرت را دریافت می‌کنی.</p>
+        </section>
+      </section>
+
+      <section id="studio" class="hidden">
+        <div class="welcome-row">
+          <div><span class="eyebrow">YOUR CREATIVE SPACE</span><h1>استودیوی ساخت تصویر</h1><p id="welcome">خوش آمدی</p></div>
+          <div class="quota"><span>سهمیه روزانه</span><strong id="quota">۵ تصویر</strong></div>
+        </div>
+        <section class="panel generator">
+          <div class="section-heading"><div><h2>تصویر جدید بساز</h2><p>جزئیات تصویر دلخواهت را بنویس.</p></div><span class="model-tag">FLUX · AI</span></div>
+          <form id="generate-form">
+            <label for="prompt">توضیح تصویر</label>
+            <textarea id="prompt" name="prompt" rows="4" maxlength="1800" minlength="4" placeholder="مثلاً: یک شهر شناور روی ابرها، نور طلایی غروب، سبک سینمایی و جزئیات بالا..." required></textarea>
+            <div class="form-footer"><small id="prompt-count">۰ / ۱۸۰۰</small><button id="generate" class="button button-primary" type="submit">✦ تولید تصویر</button></div>
+          </form>
+          <p id="generate-message" class="message" role="status"></p>
+        </section>
+        <section class="gallery-section">
+          <div class="section-heading"><div><h2>گالری من</h2><p>تصاویر ساخته‌شده در حساب تو</p></div><button id="refresh" class="button button-ghost" type="button">بروزرسانی</button></div>
+          <div id="gallery" class="gallery"><div class="empty-state">هنوز تصویری نساخته‌ای. اولین ایده‌ات را امتحان کن.</div></div>
+        </section>
+      </section>
+    </main>
+    <footer><span>IZAD Animora AI</span><span>ساخته‌شده برای خلاقیت بیشتر</span></footer>
+  </div>
+</body>
+</html>
