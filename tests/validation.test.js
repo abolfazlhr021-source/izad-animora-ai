@@ -28,5 +28,7 @@ test('blocks cross-origin state-changing requests', () => {
   assert.equal(isSameOriginRequest('https://studio.example/api/generate', 'https://studio.example', 'same-origin'), true);
   assert.equal(isSameOriginRequest('https://studio.example/api/generate', 'https://attacker.example', 'cross-site'), false);
   assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, 'cross-site'), false);
-  assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, null), true);
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, 'same-origin'), true);
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, 'same-site'), false);
+  assert.equal(isSameOriginRequest('https://studio.example/api/generate', null, null), false);
 });
