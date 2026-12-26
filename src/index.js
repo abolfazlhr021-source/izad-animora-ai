@@ -1,4 +1,4 @@
-import { isValidEmail, isValidPassword, isValidPrompt } from './validation.js';
+import { isValidEmail, isValidPassword, isValidPrompt, isSameOriginRequest } from './validation.js';
 import { generateCloudflare, submitHorde, pollHorde } from './providers.js';
 const MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const enc = new TextEncoder();
@@ -34,6 +34,7 @@ async function saveGeneratedImage(env, userId, prompt, provider, model, bytes, c
 }
 async function handle(req, env) {
  const url=new URL(req.url), p=url.pathname;
+ if(['POST','PUT','PATCH','DELETE'].includes(req.method) && !isSameOriginRequest(req.url,req.headers.get('Origin'),req.headers.get('Sec-Fetch-Site'))) return json({error:'درخواست از مبدأ نامعتبر پذیرفته نمی‌شود.'},403);
  if(p==='/api/health') return json({ok:true,app:'IZAD Animora AI',model:MODEL,configured:!!(env.DB&&env.IMAGES&&env.AI)});
  if(p==='/api/register' && req.method==='POST') {
   const b=await req.json().catch(()=>({})), email=String(b.email||'').trim().toLowerCase(), pass=String(b.password||'');
@@ -62,7 +63,10 @@ async function handle(req, env) {
   const x=await currentUser(req,env); if(!x) return json({error:'ابتدا وارد حساب شوید.'},401);
   const b=await req.json().catch(()=>({})), prompt=String(b.prompt||'').trim();
   if(!isValidPrompt(prompt)) return json({error:'توضیح تصویر باید بین ۴ تا ۱۸۰۰ نویسه باشد.'},400);
-  const day=new Date().toISOString().slice(0,10), limit=Number(env.DAILY_IMAGE_LIMIT||5);
+  const now=new Date().toISOString();
+  const staleBefore=new Date(Date.now()-6*60*60*1000).toISOString();
+  await env.DB.prepare("UPDATE generation_jobs SET status='failed',updated_at=? WHERE user_id=? AND status='queued' AND created_at<?").bind(now,x.id,staleBefore).run();
+  const day=now.slice(0,10), limit=Number(env.DAILY_IMAGE_LIMIT||5);
   const count=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM generations WHERE user_id=? AND substr(created_at,1,10)=?) + (SELECT COUNT(*) FROM generation_jobs WHERE user_id=? AND substr(created_at,1,10)=? AND status='queued') AS n")
    .bind(x.id,day,x.id,day).first();
   if(Number(count?.n||0)>=limit) return json({error:`سقف روزانه ${limit} تصویر به پایان رسیده است.`},429);
