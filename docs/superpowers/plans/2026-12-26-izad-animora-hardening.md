@@ -29,10 +29,10 @@
 ### Task 1: Input validation
 **Files:** Create src/validation.js and tests/validation.test.js; create package.json.
 **Interfaces:** isValidEmail(string), isValidPassword(string), isValidPrompt(string) return booleans.
-- [ ] Add failing tests for email, password and prompt boundaries.
-- [ ] Run node --test and verify the missing module causes the expected failure.
-- [ ] Implement the minimal validation module.
-- [ ] Run node --test and verify all validation tests pass.
+- [x] Add failing tests for email, password and prompt boundaries.
+- [x] Run node --test and verify the missing module causes the expected failure.
+- [x] Implement the minimal validation module.
+- [x] Run node --test and verify all validation tests pass.
 
 ### Task 2: Worker integration and security
 **Files:** Modify src/index.js.
@@ -51,8 +51,8 @@
 
 ### Task 4: Provider fallback and final review
 **Files:** Create src/providers.js and tests/providers.test.js; modify src/index.js and migrations only when justified.
-- [ ] Implement Cloudflare AI primary provider and opt-in AI Horde fallback.
-- [ ] Add bounded timeouts and safe provider errors.
-- [ ] Test fallback and no-fallback for invalid input.
+- [x] Implement Cloudflare AI primary provider and opt-in AI Horde fallback.
+- [x] Add safe provider errors and bounded image size checks; network timeout policy still needs review.
+- [x] Test provider submission, pending status and completed image retrieval; Worker-level fallback integration still needs runtime verification.
 - [ ] Run all available tests and review changed files.
 - [ ] Report anything that could not be verified in the Cloudflare environment.
