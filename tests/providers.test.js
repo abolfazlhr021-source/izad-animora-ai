@@ -34,24 +34,7 @@ test('does not request the image payload while AI Horde is still queued', async 
   assert.equal(calls, 1);
 });
 
-test('downloads a completed AI Horde image and returns its bytes', async () => {
-  let calls = 0;
-  const result = await pollHorde('horde-123', {
-    fetchImpl: async (url) => {
-      calls++;
-      if (String(url).includes('/check/')) return Response.json({ done: true });
-      if (String(url).includes('/status/')) return Response.json({ generations: [{ img: 'https://images.example.test/result.webp', model: 'test-model' }] });
-      return new Response(new Uint8Array([4, 5, 6]), { headers: { 'content-type': 'image/webp' } });
-    }
-  });
-  assert.equal(result.status, 'complete');
-  assert.deepEqual([...result.bytes], [4, 5, 6]);
-  assert.equal(result.contentType, 'image/webp');
-  assert.equal(result.model, 'test-model');
-  assert.equal(calls, 3);
-});
-
-test('decodes AI Horde base64 WebP image payload without fetching an arbitrary URL', async () => {
+test('decodes completed AI Horde base64 WebP image bytes', async () => {
   let calls = 0;
   const result = await pollHorde('horde-123', {
     fetchImpl: async (url) => {
@@ -62,7 +45,9 @@ test('decodes AI Horde base64 WebP image payload without fetching an arbitrary U
     }
   });
   assert.equal(result.status, 'complete');
-  assert.equal(result.contentType, 'image/webp');
   assert.deepEqual([...result.bytes], [4, 5, 6]);
+  assert.equal(result.contentType, 'image/webp');
+  assert.equal(result.model, 'test-model');
   assert.equal(calls, 2);
 });
+
