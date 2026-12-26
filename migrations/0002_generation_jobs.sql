@@ -1,4 +1,5 @@
 ALTER TABLE generations ADD COLUMN provider TEXT NOT NULL DEFAULT 'cloudflare-workers-ai';
+ALTER TABLE generations ADD COLUMN content_type TEXT NOT NULL DEFAULT 'image/jpeg';
 
 CREATE TABLE IF NOT EXISTS generation_jobs (
   id TEXT PRIMARY KEY,
