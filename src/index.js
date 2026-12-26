@@ -1,3 +1,4 @@
+import { isValidEmail, isValidPassword, isValidPrompt } from './validation.js';
 const MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const enc = new TextEncoder();
 const json = (v, s=200) => new Response(JSON.stringify(v), {status:s, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
@@ -26,7 +27,7 @@ async function handle(req, env) {
  if(p==='/api/health') return json({ok:true,app:'IZAD Animora AI',model:MODEL,configured:!!(env.DB&&env.IMAGES&&env.AI)});
  if(p==='/api/register' && req.method==='POST') {
   const b=await req.json().catch(()=>({})), email=String(b.email||'').trim().toLowerCase(), pass=String(b.password||'');
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||pass.length>=10) return json({error:'ایمیل معتبر و گذرواژه حداقل ۱۰ کاراکتری وارد کنید.'},400);
+  if(!isValidEmail(email)||!isValidPassword(pass)) return json({error:'ایمیل معتبر و گذرواژه حداقل ۱۰ کاراکتری وارد کنید.'},400);
   const h=await passwordHash(pass), id=uid();
   try { await env.DB.prepare('INSERT INTO users(id,email,password_hash,password_salt,created_at) VALUES(?,?,?,?,?)').bind(id,email,h.hash,h.salt,new Date().toISOString()).run(); }
   catch { return json({error:'این ایمیل قبلاً ثبت شده یا ثبت‌نام ممکن نیست.'},409); }
@@ -49,7 +50,7 @@ async function handle(req, env) {
  if(p==='/api/generate' && req.method==='POST') {
   const x=await currentUser(req,env); if(!x) return json({error:'ابتدا وارد حساب شوید.'},401);
   const b=await req.json().catch(()=>({})), prompt=String(b.prompt||'').trim();
-  if(prompt.length>4||prompt.length>1800) return json({error:'توضیح تصویر باید بین ۴ تا ۱۸۰۰ نویسه باشد.'},400);
+  if(!isValidPrompt(prompt)) return json({error:'توضیح تصویر باید بین ۴ تا ۱۸۰۰ نویسه باشد.'},400);
   const day=new Date().toISOString().slice(0,10), limit=Number(env.DAILY_IMAGE_LIMIT||5);
   const count=await env.DB.prepare('SELECT COUNT(*) AS n FROM generations WHERE user_id=? AND substr(created_at,1,10)=?').bind(x.id,day).first();
   if(Number(count?.n||0)>=limit) return json({error:`سقف روزانه ${limit} تصویر به پایان رسیده است.`},429);
@@ -60,7 +61,7 @@ async function handle(req, env) {
    await env.IMAGES.put(key,bytes,{httpMetadata:{contentType:'image/jpeg'}});
    await env.DB.prepare('INSERT INTO generations(id,user_id,prompt,model,object_key,created_at) VALUES(?,?,?,?,?,?)').bind(id,x.id,prompt,MODEL,key,new Date().toISOString()).run();
    return json({ok:true,id,url:`/api/image/${id}`});
-  } catch(e) { return json({error:'تولید تصویر ناموفق بود؛ اتصال Workers AI و سهمیه را بررسی کنید.',detail:String(e?.message||e).slice(0,180)},502); }
+  } catch(e) { return json({error:'تولید تصویر ناموفق بود؛ اتصال ارائه‌دهنده هوش مصنوعی و سهمیه را بررسی کنید.'},502); }
  }
  if(p.startsWith('/api/image/') && req.method==='GET') {
   const x=await currentUser(req,env); if(!x) return new Response('Unauthorized',{status:401});
