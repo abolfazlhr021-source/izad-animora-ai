@@ -36,6 +36,7 @@ async function handle(req, env) {
  }
  if(p==='/api/login' && req.method==='POST') {
   const b=await req.json().catch(()=>({})), email=String(b.email||'').trim().toLowerCase(), pass=String(b.password||'');
+  if(!isValidPassword(pass)) return json({error:'ایمیل یا گذرواژه نادرست است.'},401);
   const x=await env.DB.prepare('SELECT * FROM users WHERE email=?').bind(email).first();
   if(!x) return json({error:'ایمیل یا گذرواژه نادرست است.'},401);
   const h=await passwordHash(pass,x.password_salt); if(h.hash!==x.password_hash) return json({error:'ایمیل یا گذرواژه نادرست است.'},401);
