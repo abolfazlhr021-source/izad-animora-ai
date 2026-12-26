@@ -47,16 +47,15 @@ export async function pollHorde(requestId, { apiKey, fetchImpl = fetch } = {}) {
   const statusResponse = await fetchImpl(`${HORDE_API}/generate/status/${encodeURIComponent(requestId)}`, { headers });
   if (!statusResponse.ok) throw new Error(`AI Horde result lookup failed (${statusResponse.status})`);
   const status = await statusResponse.json();
-  const imageUrl = status.generations?.[0]?.img;
-  if (typeof imageUrl !== 'string') throw new Error('AI Horde completed without an image');
-  const parsedUrl = new URL(imageUrl);
-  if (parsedUrl.protocol !== 'https:') throw new Error('AI Horde returned an unsafe image URL');
-
-  const imageResponse = await fetchImpl(parsedUrl.href);
-  if (!imageResponse.ok) throw new Error(`AI Horde image download failed (${imageResponse.status})`);
-  const contentType = (imageResponse.headers.get('content-type') || '').split(';')[0].toLowerCase();
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) throw new Error('AI Horde returned an unsupported image type');
-  const bytes = new Uint8Array(await imageResponse.arrayBuffer());
+  const imageData = status.generations?.[0]?.img;
+  if (typeof imageData !== 'string' || !imageData) throw new Error('AI Horde completed without an image');
+  // AI Horde v2 returns the generated image as base64-encoded WebP.
+  const base64 = imageData.replace(/^data:image\\/webp;base64,/, '');
+  if (base64.length > 16 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 !== 0) {
+    throw new Error('AI Horde image payload is invalid or too large');
+  }
+  const binary = atob(base64);
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   if (!bytes.length || bytes.length > 12 * 1024 * 1024) throw new Error('AI Horde image size is invalid');
-  return { status: 'complete', bytes, contentType, model: String(status.generations?.[0]?.model || 'AI Horde') };
+  return { status: 'complete', bytes, contentType: 'image/webp', model: String(status.generations?.[0]?.model || 'AI Horde') };
 }
