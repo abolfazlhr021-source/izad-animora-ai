@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { mode: 'login', user: null, items: [] };
+const state = { mode: 'login', user: null, items: [], polling: new Set() };
 const api = async (path, options = {}) => {
   const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'content-type': 'application/json' } : {}), ...(options.headers || {}) } });
   const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
@@ -32,6 +32,7 @@ function showStudio(user) {
   $('logout').classList.remove('hidden');
   $('welcome').textContent = user?.email ? 'خوش آمدی، ' + user.email : 'خوش آمدی';
   loadHistory();
+  resumeJobs();
 }
 function showAuth() {
   state.user = null;
@@ -48,6 +49,36 @@ async function loadHistory() {
     $('gallery').textContent = error.message;
   }
 }
+
+async function pollJob(jobId) {
+  if (state.polling.has(jobId)) return;
+  state.polling.add(jobId);
+  try {
+    for (let attempt = 0; attempt < 180; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      const result = await api('/api/generate/status/' + encodeURIComponent(jobId));
+      if (result.status === 'complete') {
+        message('generate-message', 'تصویر با موفقیت از سرویس جایگزین دریافت و ذخیره شد.');
+        await loadHistory();
+        return;
+      }
+      if (result.status === 'failed') throw new Error(result.error || 'تولید تصویر ناموفق بود.');
+      message('generate-message', 'در صف سرویس جایگزین هستی؛ موقعیت صف: ' + Number(result.queuePosition || 0).toLocaleString('fa-IR'));
+    }
+    throw new Error('زمان انتظار طولانی شد. می‌توانی بعداً صفحه را باز کنی؛ درخواست در حساب ذخیره شده است.');
+  } catch (error) {
+    message('generate-message', error.message, true);
+  } finally {
+    state.polling.delete(jobId);
+  }
+}
+async function resumeJobs() {
+  try {
+    const data = await api('/api/jobs');
+    for (const job of (data.items || [])) pollJob(job.id);
+  } catch { /* No pending jobs or session expired. */ }
+}
+
 function renderGallery() {
   const gallery = $('gallery');
   gallery.replaceChildren();
@@ -93,10 +124,15 @@ $('generate-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = $('generate'); button.disabled = true; message('generate-message', 'در حال ساخت تصویر؛ ممکن است کمی زمان ببرد…');
   try {
-    await api('/api/generate', { method: 'POST', body: JSON.stringify({ prompt: $('prompt').value }) });
+    const result = await api('/api/generate', { method: 'POST', body: JSON.stringify({ prompt: $('prompt').value }) });
     $('prompt').value = ''; $('prompt-count').textContent = '۰ / ۱۸۰۰';
-    message('generate-message', 'تصویر با موفقیت ساخته شد.');
-    await loadHistory();
+    if (result.queued && result.jobId) {
+      message('generate-message', 'سرویس اصلی در دسترس نبود؛ درخواست به صف سرویس جایگزین منتقل شد.');
+      pollJob(result.jobId);
+    } else {
+      message('generate-message', 'تصویر با موفقیت ساخته شد.');
+      await loadHistory();
+    }
   } catch (error) { message('generate-message', error.message, true); }
   finally { button.disabled = false; }
 });
