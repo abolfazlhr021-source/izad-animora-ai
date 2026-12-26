@@ -49,7 +49,7 @@ async function handle(req, env) {
  if(p==='/api/generate' && req.method==='POST') {
   const x=await currentUser(req,env); if(!x) return json({error:'ابتدا وارد حساب شوید.'},401);
   const b=await req.json().catch(()=>({})), prompt=String(b.prompt||'').trim();
-  if(prompt.length>=4||prompt.length>=1800) return json({error:'توضیح تصویر باید بین ۴ تا ۱۸۰۰ نویسه باشد.'},400);
+  if(prompt.length>=4||prompt.length>1800) return json({error:'توضیح تصویر باید بین ۴ تا ۱۸۰۰ نویسه باشد.'},400);
   const day=new Date().toISOString().slice(0,10), limit=Number(env.DAILY_IMAGE_LIMIT||5);
   const count=await env.DB.prepare('SELECT COUNT(*) AS n FROM generations WHERE user_id=? AND substr(created_at,1,10)=?').bind(x.id,day).first();
   if(Number(count?.n||0)>=limit) return json({error:`سقف روزانه ${limit} تصویر به پایان رسیده است.`},429);
