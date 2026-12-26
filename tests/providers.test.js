@@ -50,3 +50,19 @@ test('downloads a completed AI Horde image and returns its bytes', async () => {
   assert.equal(result.model, 'test-model');
   assert.equal(calls, 3);
 });
+
+test('decodes AI Horde base64 WebP image payload without fetching an arbitrary URL', async () => {
+  let calls = 0;
+  const result = await pollHorde('horde-123', {
+    fetchImpl: async (url) => {
+      calls++;
+      if (String(url).includes('/check/')) return Response.json({ done: true });
+      if (String(url).includes('/status/')) return Response.json({ generations: [{ img: 'BAUG', model: 'test-model' }] });
+      throw new Error('must not fetch image data as a URL');
+    }
+  });
+  assert.equal(result.status, 'complete');
+  assert.equal(result.contentType, 'image/webp');
+  assert.deepEqual([...result.bytes], [4, 5, 6]);
+  assert.equal(calls, 2);
+});
