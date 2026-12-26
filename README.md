@@ -18,7 +18,7 @@ Persian-first, mobile-friendly AI image creation studio on Cloudflare Workers.
 Follow [DEPLOY-FA.md](./DEPLOY-FA.md) carefully. Do not deploy until the D1 database ID is configured and all required Cloudflare resources exist.
 
 ## Current limitations
-The approved hybrid provider design is not fully implemented yet: AI Horde fallback, optional Stability AI/Runware BYOK, per-provider quota tracking, and provider health settings remain pending. Payments, subscriptions, video generation, email verification, password reset, automated abuse controls, and an independent security audit are also not implemented. Do not treat this repository as production-ready.
+The Cloudflare Workers AI primary provider and asynchronous AI Horde fallback are implemented in code. AI Horde uses a shared public queue, so priority and completion time are not guaranteed. Optional Stability AI/Runware BYOK, per-provider quota tracking, and provider health settings remain pending. Payments, subscriptions, video generation, email verification, password reset, automated abuse controls, and an independent security audit are also not implemented. Do not treat this repository as production-ready.
 
 ## Development
 Requires Node.js 20 or newer.
