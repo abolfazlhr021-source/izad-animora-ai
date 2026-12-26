@@ -1,4 +1,5 @@
 import { isValidEmail, isValidPassword, isValidPrompt } from './validation.js';
+import { generateCloudflare, submitHorde, pollHorde } from './providers.js';
 const MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const enc = new TextEncoder();
 const json = (v, s=200) => new Response(JSON.stringify(v), {status:s, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
@@ -21,6 +22,15 @@ async function createSession(id, env) {
  const t=uid()+uid(), ttl=Number(env.SESSION_TTL_SECONDS||604800);
  await env.DB.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)').bind(await sha(t),id,Math.floor(Date.now()/1000)+ttl,new Date().toISOString()).run();
  return {t,ttl};
+}
+
+async function saveGeneratedImage(env, userId, prompt, provider, model, bytes, contentType, id=uid()) {
+ const ext=contentType==='image/png'?'png':contentType==='image/webp'?'webp':'jpg';
+ const key=`${userId}/${id}.${ext}`;
+ await env.IMAGES.put(key,bytes,{httpMetadata:{contentType}});
+ await env.DB.prepare('INSERT OR IGNORE INTO generations(id,user_id,prompt,model,object_key,created_at,provider,content_type) VALUES(?,?,?,?,?,?,?,?)')
+  .bind(id,userId,prompt,model,key,new Date().toISOString(),provider,contentType).run();
+ return {id,url:`/api/image/${id}`};
 }
 async function handle(req, env) {
  const url=new URL(req.url), p=url.pathname;
@@ -53,27 +63,65 @@ async function handle(req, env) {
   const b=await req.json().catch(()=>({})), prompt=String(b.prompt||'').trim();
   if(!isValidPrompt(prompt)) return json({error:'توضیح تصویر باید بین ۴ تا ۱۸۰۰ نویسه باشد.'},400);
   const day=new Date().toISOString().slice(0,10), limit=Number(env.DAILY_IMAGE_LIMIT||5);
-  const count=await env.DB.prepare('SELECT COUNT(*) AS n FROM generations WHERE user_id=? AND substr(created_at,1,10)=?').bind(x.id,day).first();
+  const count=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM generations WHERE user_id=? AND substr(created_at,1,10)=?) + (SELECT COUNT(*) FROM generation_jobs WHERE user_id=? AND substr(created_at,1,10)=? AND status='queued') AS n")
+   .bind(x.id,day,x.id,day).first();
   if(Number(count?.n||0)>=limit) return json({error:`سقف روزانه ${limit} تصویر به پایان رسیده است.`},429);
+
+  let primary;
+  try { primary=await generateCloudflare(env.AI,prompt); }
+  catch { primary=null; }
+  if(primary) {
+   try {
+    const saved=await saveGeneratedImage(env,x.id,prompt,primary.provider,primary.model,primary.bytes,primary.contentType);
+    return json({ok:true,...saved,provider:primary.provider});
+   } catch { return json({error:'تصویر ساخته شد اما ذخیره‌سازی آن ناموفق بود. تنظیمات فضای ذخیره‌سازی را بررسی کنید.'},502); }
+  }
+  if(env.HORDE_ENABLED!=='true') return json({error:'سرویس اصلی تولید تصویر در دسترس نیست و سرویس جایگزین فعال نشده است.'},502);
   try {
-   const out=await env.AI.run(MODEL,{prompt});
-   if(!out?.image) return json({error:'پاسخ تصویری معتبری از مدل دریافت نشد.'},502);
-   const bytes=Uint8Array.from(atob(out.image),c=>c.charCodeAt(0)), id=uid(), key=`${x.id}/${id}.jpg`;
-   await env.IMAGES.put(key,bytes,{httpMetadata:{contentType:'image/jpeg'}});
-   await env.DB.prepare('INSERT INTO generations(id,user_id,prompt,model,object_key,created_at) VALUES(?,?,?,?,?,?)').bind(id,x.id,prompt,MODEL,key,new Date().toISOString()).run();
-   return json({ok:true,id,url:`/api/image/${id}`});
-  } catch(e) { return json({error:'تولید تصویر ناموفق بود؛ اتصال ارائه‌دهنده هوش مصنوعی و سهمیه را بررسی کنید.'},502); }
+   const submitted=await submitHorde(prompt,{apiKey:env.HORDE_API_KEY});
+   const jobId=uid(), now=new Date().toISOString();
+   await env.DB.prepare('INSERT INTO generation_jobs(id,user_id,prompt,provider,provider_request_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(jobId,x.id,prompt,'ai-horde',submitted.requestId,'queued',now,now).run();
+   return json({ok:true,queued:true,jobId,provider:'ai-horde'},202);
+  } catch {
+   return json({error:'تولید تصویر در سرویس اصلی ناموفق بود و ثبت درخواست در سرویس جایگزین نیز انجام نشد.'},502);
+  }
+ }
+ if(p.startsWith('/api/generate/status/') && req.method==='GET') {
+  const x=await currentUser(req,env); if(!x) return json({error:'ابتدا وارد حساب شوید.'},401);
+  const jobId=p.split('/').pop();
+  const job=await env.DB.prepare('SELECT * FROM generation_jobs WHERE id=? AND user_id=?').bind(jobId,x.id).first();
+  if(!job) return json({error:'درخواست تولید پیدا نشد.'},404);
+  if(job.status==='complete') return json({status:'complete',id:job.id,url:`/api/image/${job.id}`});
+  if(job.status==='failed') return json({status:'failed',error:'تولید تصویر در سرویس جایگزین ناموفق بود.'},502);
+  try {
+   const result=await pollHorde(job.provider_request_id,{apiKey:env.HORDE_API_KEY});
+   if(result.status==='pending') return json({status:'queued',waitTime:result.waitTime,queuePosition:result.queuePosition});
+   const saved=await saveGeneratedImage(env,x.id,job.prompt,'ai-horde',result.model,result.bytes,result.contentType,job.id);
+   await env.DB.prepare("UPDATE generation_jobs SET status='complete',updated_at=? WHERE id=? AND user_id=?")
+    .bind(new Date().toISOString(),job.id,x.id).run();
+   return json({status:'complete',...saved,provider:'ai-horde'});
+  } catch {
+   await env.DB.prepare("UPDATE generation_jobs SET status='failed',updated_at=? WHERE id=? AND user_id=?")
+    .bind(new Date().toISOString(),job.id,x.id).run();
+   return json({status:'failed',error:'دریافت تصویر از سرویس جایگزین ناموفق بود.'},502);
+  }
+ }
+ if(p==='/api/jobs' && req.method==='GET') {
+  const x=await currentUser(req,env); if(!x) return json({error:'Unauthorized'},401);
+  const r=await env.DB.prepare("SELECT id,prompt,created_at FROM generation_jobs WHERE user_id=? AND status='queued' ORDER BY created_at DESC LIMIT 5").bind(x.id).all();
+  return json({items:r.results||[]});
  }
  if(p.startsWith('/api/image/') && req.method==='GET') {
   const x=await currentUser(req,env); if(!x) return new Response('Unauthorized',{status:401});
-  const id=p.split('/').pop(), row=await env.DB.prepare('SELECT object_key FROM generations WHERE id=? AND user_id=?').bind(id,x.id).first();
+  const id=p.split('/').pop(), row=await env.DB.prepare('SELECT object_key,content_type FROM generations WHERE id=? AND user_id=?').bind(id,x.id).first();
   if(!row) return new Response('Not found',{status:404});
   const obj=await env.IMAGES.get(row.object_key); if(!obj) return new Response('Not found',{status:404});
-  return new Response(obj.body,{headers:{'content-type':'image/jpeg','cache-control':'private, max-age=300'}});
+  return new Response(obj.body,{headers:{'content-type':row.content_type||'image/jpeg','cache-control':'private, max-age=300'}});
  }
  if(p==='/api/history') {
   const x=await currentUser(req,env); if(!x) return json({error:'Unauthorized'},401);
-  const r=await env.DB.prepare('SELECT id,prompt,model,created_at FROM generations WHERE user_id=? ORDER BY created_at DESC LIMIT 50').bind(x.id).all();
+  const r=await env.DB.prepare('SELECT id,prompt,model,provider,created_at FROM generations WHERE user_id=? ORDER BY created_at DESC LIMIT 50').bind(x.id).all();
   return json({items:r.results.map(v=>({...v,url:`/api/image/${v.id}`})),});
  }
  if(p.startsWith('/api/delete/') && req.method==='DELETE') {
